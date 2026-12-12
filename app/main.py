@@ -16,6 +16,13 @@ from src.algorithms.memetic_algorithm import (
 )
 from src.core.constraints import calculate_island_degrees
 from src.core.validator import validate_solution
+from app.components.ga_ui import (
+    init_ga_session_state,
+    render_ga_landing_controls,
+    render_ga_sidebar_settings,
+    run_ga_solver_live,
+    render_ga_results_panel,
+)
 
 
 # =========================================================
@@ -390,6 +397,7 @@ if "selected_algorithm" not in st.session_state:
 if "difficulty" not in st.session_state:
     st.session_state.difficulty = "Easy"
 
+init_ga_session_state()
 
 # =========================================================
 # PUZZLE RENDERER
@@ -594,16 +602,20 @@ def render_landing_page():
                 unsafe_allow_html=True,
             )
 
+        elif "Genetic Algorithm" in algorithm:
+
+            render_ga_landing_controls()
+
         elif "Memetic Algorithm" in algorithm:
 
             st.markdown(
-             """
-            <div class="selection-note">
-                <span class="status-pill">● AVAILABLE</span>
-                &nbsp; Genetic search enhanced with Local Search.
-            </div>
-            """,
-            unsafe_allow_html=True,
+                """
+                <div class="selection-note">
+                    <span class="status-pill">● AVAILABLE</span>
+                    &nbsp; Genetic search enhanced with Local Search.
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
 
         else:
@@ -730,7 +742,14 @@ def render_landing_page():
             "START SOLVING  →",
             type="primary",
             use_container_width=True,
-            disabled=(algorithm == "Genetic Algorithm"),
+            disabled=(
+                algorithm
+                not in [
+                    "Backtracking",
+                    "Genetic Algorithm",
+                    "Memetic Algorithm",
+                ]
+            ),
         )
 
     if start_clicked:
@@ -862,35 +881,38 @@ def render_solver_page():
 
     with st.sidebar:
 
-        st.markdown("## Solver Settings")
-        st.caption("Advanced configuration")
+        if st.session_state.selected_algorithm == "Genetic Algorithm":
+            animation_speed = render_ga_sidebar_settings()
+        else:
+            st.markdown("## Solver Settings")
+            st.caption("Advanced configuration")
 
-        max_nodes = st.number_input(
-            "Maximum Search Nodes",
-            min_value=1,
-            value=100000,
-            step=10000,
-            key="solver_max_nodes",
-        )
+            max_nodes = st.number_input(
+                "Maximum Search Nodes",
+                min_value=1,
+                value=100000,
+                step=10000,
+                key="solver_max_nodes",
+            )
 
-        animation_speed = st.slider(
-            "Visualization Delay",
-            min_value=0.0,
-            max_value=1.0,
-            value=0.05,
-            step=0.01,
-            key="solver_animation_speed",
-        )
+            animation_speed = st.slider(
+                "Visualization Delay",
+                min_value=0.0,
+                max_value=1.0,
+                value=0.05,
+                step=0.01,
+                key="solver_animation_speed",
+            )
 
-        st.divider()
+            st.divider()
 
-        st.caption(
-            f"Algorithm: {st.session_state.selected_algorithm}"
-        )
+            st.caption(
+                f"Algorithm: {st.session_state.selected_algorithm}"
+            )
 
-        st.caption(
-            f"Difficulty: {st.session_state.difficulty}"
-        )
+            st.caption(
+                f"Difficulty: {st.session_state.difficulty}"
+            )
 
 
 
@@ -939,6 +961,9 @@ def render_solver_page():
         st.session_state.solver_result is None
         and st.session_state.solver_error is None
     ):
+        if st.session_state.selected_algorithm == "Genetic Algorithm":
+            run_ga_solver_live(puzzle, draw_board, animation_speed)
+            return
 
         live_status = st.empty()
         live_board = st.empty()
@@ -1138,15 +1163,18 @@ def render_solver_page():
 
     result = st.session_state.solver_result
 
-
-
     # =========================================
     # FINAL SOLUTION
     # =========================================
 
-    if result.success:
-
-
+    if st.session_state.selected_algorithm == "Genetic Algorithm":
+        render_ga_results_panel(
+            puzzle,
+            result,
+            draw_board,
+            render_transparent_table,
+        )
+    elif result.success:
 
         final_figure = draw_board(
             puzzle,
