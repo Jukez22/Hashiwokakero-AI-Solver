@@ -10,6 +10,10 @@ import plotly.graph_objects as go
 from src.core.puzzle import Puzzle
 from src.core.graph import build_graph
 from src.algorithms.backtracking import BacktrackingSolver
+from src.algorithms.memetic_algorithm import (
+    MemeticAlgorithmSolver,
+    MemeticConfig,
+)
 from src.core.constraints import calculate_island_degrees
 from src.core.validator import validate_solution
 
@@ -590,6 +594,18 @@ def render_landing_page():
                 unsafe_allow_html=True,
             )
 
+        elif "Memetic Algorithm" in algorithm:
+
+            st.markdown(
+             """
+            <div class="selection-note">
+                <span class="status-pill">● AVAILABLE</span>
+                &nbsp; Genetic search enhanced with Local Search.
+            </div>
+            """,
+            unsafe_allow_html=True,
+            )
+
         else:
 
             st.caption(
@@ -714,12 +730,12 @@ def render_landing_page():
             "START SOLVING  →",
             type="primary",
             use_container_width=True,
-            disabled=("Backtracking" not in algorithm),
+            disabled=(algorithm == "Genetic Algorithm"),
         )
 
     if start_clicked:
 
-        st.session_state.selected_algorithm = "Backtracking"
+        st.session_state.selected_algorithm = algorithm
         st.session_state.difficulty = difficulty
         st.session_state.puzzle_text = puzzle_text
 
@@ -995,25 +1011,101 @@ def render_solver_page():
 
             time.sleep(animation_speed)
 
+        
+        def update_generation(step_data):
+
+            live_step_counter["count"] += 1
+
+            generation = step_data["generation"]
+            best_fitness = step_data["fitness"]
+            avg_fitness = step_data["avg_fitness"]
+            elapsed = step_data["elapsed_seconds"]
+
+            live_status.info(
+                f"Generation: {generation}  |  "
+                f"Best Fitness: {best_fitness:.4f}  |  "
+                f"Average Fitness: {avg_fitness:.4f}"
+            )
+
+            with progress_area.container():
+
+                st.caption("MEMETIC ALGORITHM PROGRESS")
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Generation", generation)
+                col2.metric("Best Fitness", f"{best_fitness:.4f}")
+                col3.metric("Average Fitness", f"{avg_fitness:.4f}")
+
+                st.caption(f"Elapsed time: {elapsed:.2f} seconds")
+
+            current_figure = draw_board(
+                puzzle,
+                step_data["assignments"],
+            )
+
+            live_board.plotly_chart(
+                current_figure,
+                use_container_width=True,
+                key=f"live_generation_{live_step_counter['count']}",
+            )
+
+            time.sleep(animation_speed)
+
+
         # Execute Backtracking
 
         try:
 
+            result = None
+
             with st.spinner("Searching for a solution..."):
 
-                solver = BacktrackingSolver()
+                
+                selected_algorithm = st.session_state.selected_algorithm
 
-                result = solver.solve(
-                    puzzle,
-                    config={
-                        "max_nodes": int(max_nodes),
-                        "progress_interval": 100,
-                        "progress_callback": update_progress,
-                        "state_callback": update_search_state,
-                    },
-                )
+                if selected_algorithm == "Backtracking":
 
-            st.session_state.solver_result = result
+                    solver = BacktrackingSolver()
+
+                    result = solver.solve(
+                        puzzle,
+                        config={
+                            "max_nodes": int(max_nodes),
+                            "progress_interval": 100,
+                            "progress_callback": update_progress,
+                            "state_callback": update_search_state,
+                        },
+                    )
+
+                elif selected_algorithm == "Memetic Algorithm":
+
+                    memetic_config = MemeticConfig(
+                        population_size=100,
+                        generations=200,
+                        local_search_rate=0.2,
+                        local_search_iterations=50,
+                        elitism=2,
+                        random_seed=42,
+                    )
+
+                    solver = MemeticAlgorithmSolver(config=memetic_config)
+
+                    result = solver.solve(
+                        puzzle,
+                        config={
+                            "on_generation": update_generation,
+                            "snapshot_interval": 1,
+                        },
+                    )
+                    
+                else:
+                    raise ValueError(
+                        f"Unsupported algorithm: {selected_algorithm}"
+                    )
+
+                st.session_state.solver_result = result
+
 
         except Exception as error:
 
@@ -1074,7 +1166,10 @@ def render_solver_page():
             result.solution
         )
 
-        st.success("Solution found.")
+        if is_valid:
+            st.success("Solution found and validated successfully.")
+        else:
+            st.error("A solution was generated, but validation failed.")
 
         # Validation
 
@@ -1087,18 +1182,7 @@ def render_solver_page():
             unsafe_allow_html=True,
         )
 
-        if is_valid:
-
-            st.success(
-                "Valid solution. All constraints are satisfied."
-            )
-
-        else:
-
-            st.error(
-                "The solution failed validation."
-            )
-
+    
         # =========================================
         # PERFORMANCE
         # =========================================
@@ -1125,20 +1209,43 @@ def render_solver_page():
             f"{result.runtime_seconds:.4f} s",
         )
 
-        metric2.metric(
-            "Nodes Explored",
-            f"{result.nodes_explored:,}",
-        )
+        if st.session_state.selected_algorithm == "Backtracking":
 
-        metric3.metric(
-            "Backtracks",
-            f"{result.backtracks:,}",
-        )
+            metric2.metric(
+                "Nodes Explored",
+                f"{result.nodes_explored:,}",
+            )
 
-        metric4.metric(
-            "Constraint Checks",
-            f"{result.constraint_checks:,}",
-        )
+            metric3.metric(
+                "Backtracks",
+                f"{result.backtracks:,}",
+            )
+
+            metric4.metric(
+                "Constraint Checks",
+                f"{result.constraint_checks:,}",
+            )
+
+        else:
+
+            metric2.metric(
+                "Generations",
+                result.metadata.get("generations_run", 0),
+            )
+
+            metric3.metric(
+                "Best Fitness",
+                f"{result.metadata.get('best_fitness', 0):.4f}",
+            )
+
+            metric4.metric(
+                "Local Search Calls",
+                result.metadata.get("local_search_calls", 0),
+            )
+            st.metric(
+                "Local Search Rate",
+                f"{result.metadata.get('local_search_rate', 0):.0%}",
+            )
 
 
 
@@ -1239,6 +1346,11 @@ def render_solver_page():
         elif st.session_state.details_view == "bridges":
 
             render_transparent_table(bridge_data)
+
+    else:
+        st.warning(
+            result.message or "No valid solution was found for this puzzle."
+    )
 
     # =========================================
     # SOLVE ANOTHER PUZZLE

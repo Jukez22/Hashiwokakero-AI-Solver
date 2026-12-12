@@ -7,6 +7,18 @@ a Local Search phase to improve selected individuals.
 import random
 from math import ceil
 from dataclasses import dataclass
+from typing import Any
+
+from src.algorithms.genetic_algorithm import GeneticAlgorithmSolver
+from src.algorithms.base_solver import SolverResult
+from src.core.puzzle import Puzzle
+
+from src.genetic.chromosome import (
+    chromosome_to_assignments,
+    assignments_to_chromosome,
+)
+
+from src.memetic.local_search import local_search
 
 
 @dataclass
@@ -62,15 +74,20 @@ class MemeticAlgorithmSolver:
         genetic_solver=None,
         local_search=None,
         config: MemeticConfig | None = None,
-    ):
-        self.genetic_solver = genetic_solver
+):
+        self.genetic_solver = (
+            genetic_solver if genetic_solver is not None
+            else GeneticAlgorithmSolver()
+    )
+
         self.local_search = local_search
         self.config = config or MemeticConfig()
+        self.config.validate()
+
         self.random = random.Random(self.config.random_seed)
         self.best_solution = None
         self.best_fitness = None
-
-        self.config.validate()
+        self.local_search_calls = 0
 
     
     def set_genetic_solver(self, genetic_solver):
@@ -86,6 +103,44 @@ class MemeticAlgorithmSolver:
             raise ValueError("Local Search cannot be None.")
 
         self.local_search = local_search
+
+    def _build_genetic_config(self):
+        return {
+            "population_size": self.config.population_size,
+            "max_generations": self.config.generations,
+            "elitism_count": self.config.elitism,
+            "local_search_prob": self.config.local_search_rate,
+            "local_search_func": self._local_search_callback,
+            "seed": self.config.random_seed,
+        }
+
+    def _local_search_callback(self, chromosome, graph):
+        """
+        Apply Local Search to a GA chromosome.
+        """
+
+        self.local_search_calls += 1
+
+        # Convert chromosome into bridge assignments
+        assignments = chromosome_to_assignments(
+            graph,
+            chromosome,
+        )
+
+        # Improve the assignments using Local Search
+        improved_assignments = local_search(
+            graph=graph,
+            assignments=assignments,
+            max_iterations=self.config.local_search_iterations,
+        )
+
+        # Convert improved assignments back into chromosome
+        improved_chromosome = assignments_to_chromosome(
+            graph,
+            improved_assignments,
+        )
+
+        return improved_chromosome
 
     
     def _select_individuals_for_local_search(self, population):
@@ -195,70 +250,51 @@ class MemeticAlgorithmSolver:
 
 
 
-    def solve(self, puzzle, config=None):
+    
+    def solve(
+        self,
+        puzzle: Puzzle,
+        config: dict[str, Any] | None = None,
+    ) -> SolverResult:
         """
-         Run the Memetic Algorithm.
+        Run the Memetic Algorithm using the Genetic Algorithm
+        with an integrated Local Search callback.
+        """
 
-         The algorithm combines Genetic Algorithm evolution
-        with Local Search improvement.
-         """
-
-        # 1. Apply configuration
-        if config is not None:
-             config.validate()
-             self.config = config
-
-        # 2. Check required components
-        if self.genetic_solver is None:
-            raise ValueError("Genetic solver is not configured.")
-
-        if self.local_search is None:
-            raise ValueError("Local Search is not configured.")
-   
-        # 3. Reset best solution tracking
+        # 1. Reset best solution tracking.
         self.best_solution = None
         self.best_fitness = None
+        self.local_search_calls = 0
 
-        # 4. Initialize population using Genetic Algorithm
-        # TODO: Call the GA initialization method.
-        population = None
+        # 2. Build the GA configuration.
+        ga_config = self._build_genetic_config()
 
-        # TODO: Get the actual fitness function from GA.
-        fitness_function = None
+        # 3. Apply optional GA configuration overrides.
+        if config is not None:
+            ga_config.update(config)
 
-        # 5. Main evolution loop
-        for generation in range(self.config.generations):
+        # 4. Ensure the Memetic settings are preserved.
+        ga_config["local_search_prob"] = self.config.local_search_rate
+        ga_config["local_search_func"] = self._local_search_callback
 
-        # 5.1 Evolve population using Genetic Algorithm
-        # TODO: Call one GA generation (selection, crossover,
-        # mutation, and replacement).
-            pass
-
-        # 5.2 Select individuals for Local Search
-            selected_indices = self._select_individuals_for_local_search(
-                 population
+        # 5. Run the Genetic Algorithm with Local Search.
+        result = self.genetic_solver.solve(
+            puzzle=puzzle,
+            config=ga_config,
         )
 
-        # 5.3 Improve selected individuals
-            population = self._apply_local_search(
-               population,
-               selected_indices,
-               puzzle
+        # 6. Update the result metadata to identify the MA.
+        result.metadata["algorithm"] = "MA"
+        result.metadata["local_search_rate"] = (
+            self.config.local_search_rate
         )
-
-        # 5.4 Preserve the best solution
-            population = self._preserve_best_solution(
-               population,
-               fitness_function
+        result.metadata["local_search_iterations"] = (
+            self.config.local_search_iterations
         )
+        result.metadata["local_search_calls"] = self.local_search_calls
 
-         # 6. Retrieve final best solution
-         # TODO: Build the final SolverResult using the project's
-         # actual result format.
+        return result
 
-    raise NotImplementedError(
-        "Final GA integration and result construction are pending."
-    )
 
 
         
