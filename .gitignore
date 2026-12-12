@@ -1,12 +1,17 @@
 # Virtual Environments
+.venv/
 venv/
 env/
 ENV/
 
 # Python Cache
+__pycache__/
+.pytest_cache/
+*.py[cod]
 *.pyo
 *.pyd
 *$py.class
+.env
 
 # IDEs
 .vscode/
@@ -16,6 +21,7 @@ ENV/
 # OS
 Thumbs.db
 Desktop.ini
+.DS_Store
 
 # Test & Coverage
 .coverage
@@ -34,3 +40,9 @@ dist/
 # Temporary Files
 *.tmp
 *.bak
+
+# Generated data and experiment outputs
+data/source/raw/*
+!data/source/raw/.gitkeep
+experiments/results/*
+!experiments/results/.gitkeep

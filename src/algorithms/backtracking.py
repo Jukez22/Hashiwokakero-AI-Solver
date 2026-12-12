@@ -38,6 +38,8 @@ class BacktrackingSolver(BaseSolver):
         max_nodes = config.get("max_nodes")
         value_order = config.get("value_order", [2, 1, 0])
         progress_interval = config.get("progress_interval", 0)
+        state_callback = config.get("state_callback")
+        progress_callback = config.get("progress_callback")
 
         profiling = {
             "propagation_calls": 0,
@@ -119,11 +121,28 @@ class BacktrackingSolver(BaseSolver):
                     perf_counter() - profile_start
                 )
 
+        def emit_state(event):
+            if state_callback is not None:
+                state_callback({
+                    "assignments": assignments.copy(),
+                    "event": event,
+                    "nodes_explored": nodes_explored,
+                    "backtracks": backtracks,
+                })
+
+
         def undo_assignments(edge_ids: list[int]) -> None:
-            """Remove assignments introduced at the current search level."""
+            """Remove assignments and notify the UI."""
+
+            changed = False
 
             for edge_id in reversed(edge_ids):
-                assignments.pop(edge_id, None)
+                if edge_id in assignments:
+                    assignments.pop(edge_id)
+                    changed = True
+
+            if changed:
+                emit_state("Backtracking: removing previous assignments")
 
         def propagate_forced_assignments() -> tuple[bool, list[int]]:
             """
@@ -223,6 +242,7 @@ class BacktrackingSolver(BaseSolver):
                     added_edges.append(edge_id)
                     forced_assignments += 1
 
+                    emit_state("Applying forced bridge assignment")
                 constraint_checks += 1
 
                 if not profiled_partial_assignment_valid():
@@ -501,6 +521,23 @@ class BacktrackingSolver(BaseSolver):
                 backtracks += 1
                 return False
 
+
+            if (
+                progress_callback is not None
+                and progress_interval > 0
+                and nodes_explored % progress_interval == 0
+            ):
+                progress_callback({
+                    "nodes_explored": nodes_explored,
+                    "backtracks": backtracks,
+                    "constraint_checks": constraint_checks,
+                    "connectivity_checks": connectivity_checks,
+                    "elapsed": perf_counter() - start_time,
+                    "speed": (
+                        nodes_explored / (perf_counter() - start_time)
+                        if perf_counter() - start_time > 0
+                        else 0
+                    ),})
             # Connectivity can only become more restricted when an edge
             # changes from undecided to zero.
             forced_zero = any(
@@ -552,6 +589,7 @@ class BacktrackingSolver(BaseSolver):
                     assignments[edge_id] = bridge_count
                     branch_edges.append(edge_id)
 
+                    emit_state("Trying a new bridge assignment")
                 constraint_checks += 1
 
                 if profiled_partial_assignment_valid():

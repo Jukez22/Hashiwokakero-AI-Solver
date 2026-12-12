@@ -1,3 +1,305 @@
-"""Memetic Algorithm solver for Hashiwokakero."""
 
-# TODO: Extend the GA with a documented local-search phase.
+"""Memetic Algorithm solver for Hashiwokakero.
+
+The Memetic Algorithm combines a Genetic Algorithm with
+a Local Search phase to improve selected individuals.
+"""
+import random
+from math import ceil
+from dataclasses import dataclass
+
+
+@dataclass
+class MemeticConfig:
+    """Configuration parameters for the Memetic Algorithm."""
+
+    population_size: int = 100
+    generations: int = 200
+
+    # Percentage of the population selected for local search.
+    local_search_rate: float = 0.2
+
+    # Maximum local search iterations for each selected individual.
+    local_search_iterations: int = 50
+
+    # Preserve the best individuals between generations.
+    elitism: int = 2
+
+    # Random seed for reproducible experiments.
+    random_seed: int | None = 42
+
+    def validate(self) -> None:
+        """Validate the configuration parameters."""
+
+        if self.population_size <= 0:
+            raise ValueError("population_size must be positive.")
+
+        if self.generations <= 0:
+            raise ValueError("generations must be positive.")
+
+        if not 0.0 <= self.local_search_rate <= 1.0:
+            raise ValueError(
+                "local_search_rate must be between 0 and 1."
+            )
+
+        if self.local_search_iterations < 0:
+            raise ValueError(
+                "local_search_iterations cannot be negative."
+            )
+
+        if not 0 <= self.elitism < self.population_size:
+            raise ValueError(
+                "elitism must be non-negative and smaller "
+                "than population_size."
+            )
+
+
+class MemeticAlgorithmSolver:
+    """Combine Genetic Algorithm evolution with Local Search."""
+
+    def __init__(
+        self,
+        genetic_solver=None,
+        local_search=None,
+        config: MemeticConfig | None = None,
+    ):
+        self.genetic_solver = genetic_solver
+        self.local_search = local_search
+        self.config = config or MemeticConfig()
+        self.random = random.Random(self.config.random_seed)
+        self.best_solution = None
+        self.best_fitness = None
+
+        self.config.validate()
+
+    
+    def set_genetic_solver(self, genetic_solver):
+        """Attach a Genetic Algorithm solver."""
+        if genetic_solver is None:
+            raise ValueError("Genetic solver cannot be None.")
+
+        self.genetic_solver = genetic_solver
+
+    def set_local_search(self, local_search):
+        """Attach a Local Search component."""
+        if local_search is None:
+            raise ValueError("Local Search cannot be None.")
+
+        self.local_search = local_search
+
+    
+    def _select_individuals_for_local_search(self, population):
+        """Select population indices for local search."""
+
+        if not population:
+            return []
+
+        rate = self.config.local_search_rate
+
+        if rate == 0:
+            return []
+
+        selected_count = max(
+            1,
+            int(len(population) * rate)
+        )
+
+        selected_count = min(selected_count, len(population))
+
+        selected_indices = self.random.sample(
+            range(len(population)),
+            selected_count
+        )
+
+        return selected_indices
+
+    
+    def _apply_local_search(self, population, selected_indices, puzzle):
+        """Improve selected individuals using Local Search."""
+
+        if self.local_search is None:
+            raise ValueError("Local Search is not configured.")
+
+        improved_population = list(population)
+
+        for index in selected_indices:
+            original_solution = population[index]
+
+            improved_solution = self.local_search.improve(
+                solution=original_solution,
+                puzzle=puzzle,
+                max_iterations=self.config.local_search_iterations
+            )
+
+            if improved_solution is not None:
+                improved_population[index] = improved_solution
+
+        return improved_population
+
+
+    def _preserve_best_solution(
+        self,
+        population,
+        fitness_function,
+        maximize=True
+    ):
+        """Preserve the best solution across generations."""
+
+        if not population:
+            return []
+
+        preserved_population = list(population)
+
+        # Find the best individual in the current population.
+        best_index = max(
+            range(len(population)),
+            key=lambda i: fitness_function(population[i])
+        ) if maximize else min(
+            range(len(population)),
+            key=lambda i: fitness_function(population[i])
+        )
+
+        current_best = population[best_index]
+        current_fitness = fitness_function(current_best)
+
+        # Initialize the global best.
+        if self.best_solution is None:
+            self.best_solution = current_best
+            self.best_fitness = current_fitness
+
+        else:
+            # Update the global best if current generation is better.
+            is_better = (
+                current_fitness > self.best_fitness
+                if maximize
+                else current_fitness < self.best_fitness
+            )
+
+            if is_better:
+                self.best_solution = current_best
+                self.best_fitness = current_fitness
+
+        # Preserve the global best inside the population.
+        if self.best_solution not in preserved_population:
+            worst_index = min(
+                range(len(preserved_population)),
+                key=lambda i: fitness_function(preserved_population[i])
+            ) if maximize else max(
+                range(len(preserved_population)),
+                key=lambda i: fitness_function(preserved_population[i])
+            )
+
+            preserved_population[worst_index] = self.best_solution
+
+        return preserved_population
+
+
+
+    def solve(self, puzzle, config=None):
+        """
+         Run the Memetic Algorithm.
+
+         The algorithm combines Genetic Algorithm evolution
+        with Local Search improvement.
+         """
+
+        # 1. Apply configuration
+        if config is not None:
+             config.validate()
+             self.config = config
+
+        # 2. Check required components
+        if self.genetic_solver is None:
+            raise ValueError("Genetic solver is not configured.")
+
+        if self.local_search is None:
+            raise ValueError("Local Search is not configured.")
+   
+        # 3. Reset best solution tracking
+        self.best_solution = None
+        self.best_fitness = None
+
+        # 4. Initialize population using Genetic Algorithm
+        # TODO: Call the GA initialization method.
+        population = None
+
+        # TODO: Get the actual fitness function from GA.
+        fitness_function = None
+
+        # 5. Main evolution loop
+        for generation in range(self.config.generations):
+
+        # 5.1 Evolve population using Genetic Algorithm
+        # TODO: Call one GA generation (selection, crossover,
+        # mutation, and replacement).
+            pass
+
+        # 5.2 Select individuals for Local Search
+            selected_indices = self._select_individuals_for_local_search(
+                 population
+        )
+
+        # 5.3 Improve selected individuals
+            population = self._apply_local_search(
+               population,
+               selected_indices,
+               puzzle
+        )
+
+        # 5.4 Preserve the best solution
+            population = self._preserve_best_solution(
+               population,
+               fitness_function
+        )
+
+         # 6. Retrieve final best solution
+         # TODO: Build the final SolverResult using the project's
+         # actual result format.
+
+    raise NotImplementedError(
+        "Final GA integration and result construction are pending."
+    )
+
+
+        
+    
+    
+
+
+
+    def select_local_search_indices(
+        self,
+        ranked_indices: list[int],
+        population_size: int,
+    ) -> list[int]:
+        """Select individuals for local search.
+
+        ranked_indices must be ordered from best to worst.
+        Elite individuals are excluded from modification.
+        """
+
+        if population_size <= 0:
+            raise ValueError("population_size must be positive.")
+
+        if len(ranked_indices) != population_size:
+            raise ValueError(
+                "ranked_indices must contain every population index."
+            )
+
+        if sorted(ranked_indices) != list(range(population_size)):
+            raise ValueError(
+                "ranked_indices must contain unique valid indices."
+            )
+
+        if self.config.local_search_rate == 0:
+            return []
+
+        # Number of individuals selected for local search.
+        selected_count = ceil(
+            population_size * self.config.local_search_rate
+        )
+
+        # Exclude elites to preserve the best original individuals.
+        candidates = ranked_indices[self.config.elitism:]
+
+        return candidates[:selected_count]
