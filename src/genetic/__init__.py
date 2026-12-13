@@ -27,7 +27,7 @@ from src.genetic.selection import (
 from src.genetic.crossover import (
     single_point_crossover,
     two_point_crossover,
-    uniform_crossover,
+
     apply_crossover,
 )
 from src.genetic.mutation import (
