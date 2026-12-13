@@ -10,11 +10,11 @@ def single_point_crossover(
     parent1: list[int],
     parent2: list[int],
     rng: random.Random,
-) -> tuple[list[int], list[int]]:
+) -> tuple[list[int], list[int]]:#tuple of two lists of integers representing the offspring chromosomes resulting from the crossover operation.
     """Split parents at one random cut point and exchange tails."""
     length = len(parent1)
     if length < 2:
-        return parent1[:], parent2[:]
+        return parent1[:], parent2[:]#returns copies of the parent chromosomes as offspring without performing crossover, since there are not enough genes to perform a meaningful crossover operation.
 
     point = rng.randint(1, length - 1)
     child1 = parent1[:point] + parent2[point:]
@@ -40,24 +40,6 @@ def two_point_crossover(
     return child1, child2
 
 
-def uniform_crossover(
-    parent1: list[int],
-    parent2: list[int],
-    rng: random.Random,
-) -> tuple[list[int], list[int]]:
-    """Independently exchange each gene with probability 0.5."""
-    child1: list[int] = []
-    child2: list[int] = []
-
-    for index in range(len(parent1)):
-        if rng.random() < 0.5:
-            child1.append(parent1[index])
-            child2.append(parent2[index])
-        else:
-            child1.append(parent2[index])
-            child2.append(parent1[index])
-
-    return child1, child2
 
 
 def apply_crossover(
@@ -75,8 +57,7 @@ def apply_crossover(
         return single_point_crossover(parent1, parent2, rng)
     if method == "two_point":
         return two_point_crossover(parent1, parent2, rng)
-    if method == "uniform":
-        return uniform_crossover(parent1, parent2, rng)
+
     raise ValueError(
         f"Unsupported crossover_method '{method}'. "
         "Choose from: 'uniform', 'single_point', 'two_point'."

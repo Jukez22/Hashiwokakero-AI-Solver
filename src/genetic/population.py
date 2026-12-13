@@ -23,7 +23,7 @@ def initialize_population(
     Create initial population as a list of dicts:
     {"chromosome": list[int], "fitness": float, "violations": dict}
     """
-    population: list[dict[str, Any]] = []
+    population: list[dict[str, Any]] = [] #list of dictionaries, where each dictionary represents an individual in the population. Each individual contains a chromosome (list of integers), its fitness score (float), and a dictionary of constraint violations (dict).
     for _ in range(population_size):
         chrom = create_random_chromosome(graph, rng)
         fit, details = evaluate_fitness(

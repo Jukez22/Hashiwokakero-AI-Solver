@@ -40,7 +40,7 @@ def rank_selection(
     """Linear Rank Selection for steady selection pressure."""
     sorted_pop = sorted(population, key=get_individual_fitness)
     n = len(sorted_pop)
-    total_rank = n * (n + 1) / 2.0
+    total_rank = n * (n + 1) / 2.0 #calculate the total rank sum for the population, which is used to determine the selection probabilities for each individual based on their rank. The formula n * (n + 1) / 2 computes the sum of the first n natural numbers, where n is the number of individuals in the population. This total rank is used to normalize the selection probabilities, ensuring that individuals with higher ranks have a greater chance of being selected as parents for the next generation.
 
     pick = rng.uniform(0.0, total_rank)
     running_sum = 0.0
@@ -61,7 +61,7 @@ def tournament_selection(
 ) -> list[int]:
     """Tournament Selection: pick k random individuals and return the fittest."""
     k = min(tournament_size, len(population))
-    contestants = rng.sample(population, k)
+    contestants = rng.sample(population, k) #chooses k random individuals from the population without replacement, where k is the tournament size. The rng.sample function is used to randomly select k unique individuals from the population list, ensuring that each individual has an equal chance of being chosen for the tournament. This selection process creates a subset of contestants that will compete against each other based on their fitness scores to determine the fittest individual among them.
     best = contestants[0]
 
     for candidate in contestants[1:]:

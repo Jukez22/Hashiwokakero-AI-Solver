@@ -31,7 +31,7 @@ class GeneticAlgorithmSolver(BaseSolver):
         self,
         chromosome: list[int],
         graph: PuzzleGraph,
-        config: dict[str, Any],
+        config: dict[str, Any],#Algorithm configuration dictionary containing parameters for the genetic algorithm, including the local search function to be applied to the chromosome.
     ) -> list[int]:
         """Hook for Memetic Algorithm (no-op in pure GA)."""
         local_search_func: Callable | None = config.get("local_search_func")
@@ -42,7 +42,7 @@ class GeneticAlgorithmSolver(BaseSolver):
     def solve(
         self,
         puzzle: Puzzle,
-        config: dict[str, Any] | None = None,
+        config: dict[str, Any] | None = None,#algorithm configuration dictionary containing parameters for the genetic algorithm, such as population size, mutation rate, crossover rate, selection method, and other relevant settings. If not provided, default values will be used.
     ) -> SolverResult:
         start_time = perf_counter()
         config = config or {}
@@ -55,7 +55,7 @@ class GeneticAlgorithmSolver(BaseSolver):
         tournament_size = int(config.get("tournament_size", 3))
 
         selection_method = str(config.get("selection_method", "rank"))
-        crossover_method = str(config.get("crossover_method", "uniform"))
+        crossover_method = str(config.get("crossover_method", "single_point"))##
         mutation_method = str(config.get("mutation_method", "random_reset"))
         survivor_method = str(config.get("survivor_method", "generational"))
 
