@@ -21,6 +21,11 @@ CROSSOVER_METHODS = {
     "two_point": "Two Point",
 }
 
+MUTATION_METHODS = {
+    "random_reset": "Random Reset",
+    "step": "Step",
+}
+
 CHART_PALETTE = [
     "#67B7F7",
     "#54D69A",
@@ -46,6 +51,7 @@ def init_ga_session_state():
         "ga_max_generations": 300,
         "ga_crossover_rate": 0.85,
         "ga_mutation_rate": 0.08,
+        "ga_mutation_method": "random_reset",
         "ga_elitism_count": 2,
         "ga_tournament_size": 3,
         "ga_comparison_runs": {},
@@ -59,6 +65,8 @@ def init_ga_session_state():
         st.session_state.ga_selection_method = "roulette"
     if st.session_state.ga_crossover_method not in CROSSOVER_METHODS:
         st.session_state.ga_crossover_method = "single_point"
+    if st.session_state.ga_mutation_method not in MUTATION_METHODS:
+        st.session_state.ga_mutation_method = "random_reset"
 
 
 def _make_technique_label(selection: str, crossover: str) -> str:
@@ -86,7 +94,7 @@ def _build_ga_config(
         "tournament_size": int(st.session_state.ga_tournament_size),
         "selection_method": selection_method or st.session_state.ga_selection_method,
         "crossover_method": crossover_method or st.session_state.ga_crossover_method,
-        "mutation_method": "random_reset",
+        "mutation_method": st.session_state.ga_mutation_method,
         "survivor_method": "generational",
         "snapshot_interval": snapshot_interval,
         "record_snapshots": record_snapshots,
@@ -133,7 +141,7 @@ def render_ga_landing_controls():
         """
         <div class="selection-note">
             <span class="status-pill">● AVAILABLE</span>
-            &nbsp; Evolutionary search with configurable selection and crossover techniques.
+            &nbsp; Choose selection, crossover, mutation, and elitism settings for the genetic algorithm.
         </div>
         """,
         unsafe_allow_html=True,
@@ -165,6 +173,30 @@ def render_ga_landing_controls():
             key="landing_ga_crossover",
         )
         st.session_state.ga_crossover_method = selected_cross
+
+    mutation_keys = list(MUTATION_METHODS.keys())
+    col3, col4 = st.columns(2)
+    with col3:
+        selected_mutation = st.selectbox(
+            "Mutation Technique",
+            options=mutation_keys,
+            index=mutation_keys.index(st.session_state.ga_mutation_method),
+            format_func=lambda k: MUTATION_METHODS[k],
+            key="landing_ga_mutation",
+        )
+        st.session_state.ga_mutation_method = selected_mutation
+
+    with col4:
+        max_elitism = max(0, int(st.session_state.ga_population_size) - 1)
+        selected_elitism = st.number_input(
+            "Elitism Count",
+            min_value=0,
+            max_value=max_elitism,
+            value=min(int(st.session_state.ga_elitism_count), max_elitism),
+            step=1,
+            key="landing_ga_elitism",
+        )
+        st.session_state.ga_elitism_count = int(selected_elitism)
 
     if selected_sel == "tournament":
         t_col, _ = st.columns([1, 3])
@@ -221,6 +253,15 @@ def render_ga_sidebar_settings() -> float:
         index=cross_keys.index(st.session_state.ga_crossover_method),
         format_func=lambda k: CROSSOVER_METHODS[k],
         key="sidebar_ga_crossover",
+    )
+
+    mutation_keys = list(MUTATION_METHODS.keys())
+    mutation = st.selectbox(
+        "Mutation Technique",
+        options=mutation_keys,
+        index=mutation_keys.index(st.session_state.ga_mutation_method),
+        format_func=lambda k: MUTATION_METHODS[k],
+        key="sidebar_ga_mutation",
     )
 
     st.divider()
@@ -295,6 +336,7 @@ def render_ga_sidebar_settings() -> float:
     if st.button("Apply & Re-run GA", use_container_width=True, key="sidebar_ga_rerun"):
         st.session_state.ga_selection_method = selection
         st.session_state.ga_crossover_method = crossover
+        st.session_state.ga_mutation_method = mutation
         st.session_state.ga_population_size = pop_size
         st.session_state.ga_max_generations = max_gens
         st.session_state.ga_crossover_rate = crossover_rate
@@ -610,11 +652,15 @@ def render_ga_results_panel(puzzle, result, draw_board_fn, render_transparent_ta
         meta.get("crossover_method", st.session_state.ga_crossover_method),
         st.session_state.ga_crossover_method,
     )
+    mutation_label = MUTATION_METHODS.get(
+        meta.get("mutation_method", st.session_state.ga_mutation_method),
+        st.session_state.ga_mutation_method,
+    )
     elitism_val = meta.get("elitism_count", st.session_state.ga_elitism_count)
 
     st.caption(
         f"Selection: **{sel_label}**  •  Crossover: **{cross_label}**  •  "
-        f"Mutation: **Random Reset**  •  Elitism: **{elitism_val}**"
+        f"Mutation: **{mutation_label}**  •  Elitism: **{elitism_val}**"
     )
 
     m1, m2, m3, m4 = st.columns(4)
@@ -674,12 +720,22 @@ def render_ga_results_panel(puzzle, result, draw_board_fn, render_transparent_ta
                 key="compare_ga_crossover",
             )
 
+        mutation_keys = list(MUTATION_METHODS.keys())
+        next_mutation = st.selectbox(
+            "Mutation Technique",
+            options=mutation_keys,
+            index=mutation_keys.index(st.session_state.ga_mutation_method),
+            format_func=lambda k: MUTATION_METHODS[k],
+            key="compare_ga_mutation",
+        )
+
         b1, b2, b3 = st.columns([1.2, 1.8, 0.9])
 
         with b1:
             if st.button("Run Selected Technique", use_container_width=True, key="btn_run_next_ga"):
                 st.session_state.ga_selection_method = next_sel
                 st.session_state.ga_crossover_method = next_cross
+                st.session_state.ga_mutation_method = next_mutation
                 st.session_state.solver_result = None
                 st.session_state.solver_error = None
                 st.rerun()
