@@ -23,6 +23,12 @@ from app.components.ga_ui import (
     run_ga_solver_live,
     render_ga_results_panel,
 )
+from app.components.ma_ui import (
+    init_ma_session_state,
+    render_ma_sidebar_settings,
+    run_ma_solver_live,
+    render_ma_results_panel,
+)
 
 
 # =========================================================
@@ -398,6 +404,7 @@ if "difficulty" not in st.session_state:
     st.session_state.difficulty = "Easy"
 
 init_ga_session_state()
+init_ma_session_state()
 
 # =========================================================
 # PUZZLE RENDERER
@@ -883,6 +890,10 @@ def render_solver_page():
 
         if st.session_state.selected_algorithm == "Genetic Algorithm":
             animation_speed = render_ga_sidebar_settings()
+
+        elif st.session_state.selected_algorithm == "Memetic Algorithm":
+            animation_speed = render_ma_sidebar_settings()
+
         else:
             st.markdown("## Solver Settings")
             st.caption("Advanced configuration")
@@ -963,6 +974,10 @@ def render_solver_page():
     ):
         if st.session_state.selected_algorithm == "Genetic Algorithm":
             run_ga_solver_live(puzzle, draw_board, animation_speed)
+            return
+
+        elif st.session_state.selected_algorithm == "Memetic Algorithm":
+            run_ma_solver_live(puzzle, draw_board, animation_speed)
             return
 
         live_status = st.empty()
@@ -1083,7 +1098,7 @@ def render_solver_page():
         try:
 
             result = None
-
+    
             with st.spinner("Searching for a solution..."):
 
                 
@@ -1103,26 +1118,6 @@ def render_solver_page():
                         },
                     )
 
-                elif selected_algorithm == "Memetic Algorithm":
-
-                    memetic_config = MemeticConfig(
-                        population_size=100,
-                        generations=200,
-                        local_search_rate=0.2,
-                        local_search_iterations=50,
-                        elitism=2,
-                        random_seed=42,
-                    )
-
-                    solver = MemeticAlgorithmSolver(config=memetic_config)
-
-                    result = solver.solve(
-                        puzzle,
-                        config={
-                            "on_generation": update_generation,
-                            "snapshot_interval": 1,
-                        },
-                    )
                     
                 else:
                     raise ValueError(
@@ -1174,6 +1169,16 @@ def render_solver_page():
             draw_board,
             render_transparent_table,
         )
+
+    elif st.session_state.selected_algorithm == "Memetic Algorithm":
+
+        render_ma_results_panel(
+            puzzle,
+            result,
+            draw_board,
+            render_transparent_table,
+        )
+        
     elif result.success:
 
         final_figure = draw_board(
