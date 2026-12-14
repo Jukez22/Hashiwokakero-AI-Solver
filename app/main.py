@@ -2,7 +2,6 @@
 """Hashiwokakero AI Solver - Modern Dark Interface."""
 
 import time
-import textwrap
 import html
 import streamlit as st
 import plotly.graph_objects as go
@@ -10,10 +9,7 @@ import plotly.graph_objects as go
 from src.core.puzzle import Puzzle
 from src.core.graph import build_graph
 from src.algorithms.backtracking import BacktrackingSolver
-from src.algorithms.memetic_algorithm import (
-    MemeticAlgorithmSolver,
-    MemeticConfig,
-)
+
 from src.core.constraints import calculate_island_degrees
 from src.core.validator import validate_solution
 from app.components.ga_ui import (
@@ -26,6 +22,7 @@ from app.components.ga_ui import (
 from app.components.ma_ui import (
     init_ma_session_state,
     render_ma_sidebar_settings,
+    render_ma_landing_controls,
     run_ma_solver_live,
     render_ma_results_panel,
 )
@@ -614,16 +611,8 @@ def render_landing_page():
             render_ga_landing_controls()
 
         elif "Memetic Algorithm" in algorithm:
-
-            st.markdown(
-                """
-                <div class="selection-note">
-                    <span class="status-pill">● AVAILABLE</span>
-                    &nbsp; Genetic search enhanced with Local Search.
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            
+            render_ma_landing_controls()
 
         else:
 

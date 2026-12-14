@@ -21,33 +21,73 @@ from src.genetic.chromosome import (
 from src.memetic.local_search import local_search
 
 
+
 @dataclass
 class MemeticConfig:
     """Configuration parameters for the Memetic Algorithm."""
 
+    # Genetic Algorithm settings
     population_size: int = 100
     generations: int = 200
 
-    # Percentage of the population selected for local search.
-    local_search_rate: float = 0.2
+    selection_method: str = "rank"
+    crossover_method: str = "single_point"
+    mutation_method: str = "random_reset"
+    survivor_method: str = "generational"
 
-    # Maximum local search iterations for each selected individual.
+    crossover_rate: float = 0.85
+    mutation_rate: float = 0.08
+    tournament_size: int = 3
+
+    # Fitness weights
+    w_degree: float = 2.0
+    w_cross: float = 10.0
+    w_conn: float = 5.0
+
+    # Memetic-specific settings
+    local_search_rate: float = 0.2
     local_search_iterations: int = 50
 
-    # Preserve the best individuals between generations.
     elitism: int = 2
-
-    # Random seed for reproducible experiments.
     random_seed: int | None = 42
 
     def validate(self) -> None:
         """Validate the configuration parameters."""
 
-        if self.population_size <= 0:
-            raise ValueError("population_size must be positive.")
+        if self.population_size < 2:
+            raise ValueError("population_size must be at least 2.")
 
         if self.generations <= 0:
             raise ValueError("generations must be positive.")
+
+        if self.selection_method not in {
+            "rank", "roulette", "tournament"
+        }:
+            raise ValueError("Unsupported selection_method.")
+
+        if self.crossover_method not in {
+            "single_point", "two_point"
+        }:
+            raise ValueError("Unsupported crossover_method.")
+
+        if self.mutation_method not in {
+            "random_reset", "step"
+        }:
+            raise ValueError("Unsupported mutation_method.")
+
+        if self.survivor_method not in {
+            "generational", "mu_plus_lambda"
+        }:
+            raise ValueError("Unsupported survivor_method.")
+
+        if not 0.0 <= self.crossover_rate <= 1.0:
+            raise ValueError("crossover_rate must be between 0 and 1.")
+
+        if not 0.0 <= self.mutation_rate <= 1.0:
+            raise ValueError("mutation_rate must be between 0 and 1.")
+
+        if self.tournament_size < 1:
+            raise ValueError("tournament_size must be positive.")
 
         if not 0.0 <= self.local_search_rate <= 1.0:
             raise ValueError(
@@ -64,6 +104,7 @@ class MemeticConfig:
                 "elitism must be non-negative and smaller "
                 "than population_size."
             )
+
 
 
 class MemeticAlgorithmSolver:
@@ -104,15 +145,33 @@ class MemeticAlgorithmSolver:
 
         self.local_search = local_search
 
+    
     def _build_genetic_config(self):
         return {
             "population_size": self.config.population_size,
             "max_generations": self.config.generations,
+
+            "selection_method": self.config.selection_method,
+            "crossover_method": self.config.crossover_method,
+            "mutation_method": self.config.mutation_method,
+            "survivor_method": self.config.survivor_method,
+
+            "crossover_rate": self.config.crossover_rate,
+            "mutation_rate": self.config.mutation_rate,
+            "tournament_size": self.config.tournament_size,
+
+            "w_degree": self.config.w_degree,
+            "w_cross": self.config.w_cross,
+            "w_conn": self.config.w_conn,
+
             "elitism_count": self.config.elitism,
+
             "local_search_prob": self.config.local_search_rate,
             "local_search_func": self._local_search_callback,
+
             "seed": self.config.random_seed,
         }
+
 
     def _local_search_callback(self, chromosome, graph):
         """
